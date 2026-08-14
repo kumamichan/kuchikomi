@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>口コミ返信AI(スタイル学習型)</title>
+<style>
+  :root{
+    --ink:#241C16;
+    --paper:#F7F2E9;
+    --card:#FFFFFF;
+    --hairline:#E3D8C4;
+    --gold:#A9812E;
+    --gold-soft:#D8C08A;
+    --charcoal:#211A14;
+    --charcoal-2:#2E241C;
+    --text-sub:#77695A;
+    --warn:#8C3A2B;
+    --success:#3F6B4E;
+    --shadow: 0 10px 30px rgba(36,28,22,0.08);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    background:var(--paper);
+    color:var(--ink);
+    line-height:1.8;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,.serif{
+    font-family:"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP",serif;
+    font-weight:600;
+  }
+  .wrap{max-width:820px;margin:0 auto;padding:40px 24px 100px;}
+
+  header.top{
+    display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;
+    padding:18px 28px;
+    background:linear-gradient(135deg, var(--charcoal), var(--charcoal-2));
+    border-bottom:1px solid var(--gold);
+    position:sticky;top:0;z-index:20;
+  }
+  header.top .brand{
+    color:#F4EAD4;font-size:14px;letter-spacing:0.14em;font-weight:600;
+    font-family:"Yu Mincho","Hiragino Mincho ProN",serif;
+  }
+  header.top .chips{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
+  header.top .chip{
+    font-size:12px;color:var(--gold-soft);border:1px solid rgba(216,192,138,0.45);
+    padding:6px 14px;border-radius:2px;display:flex;gap:10px;align-items:center;letter-spacing:0.02em;
+  }
+  header.top .chip button{
+    background:none;border:none;color:#F4EAD4;font-size:11px;cursor:pointer;
+    text-decoration:underline;padding:0;letter-spacing:0.02em;
+  }
+
+  /* ステップインジケーター */
+  .step-indicator{display:flex;align-items:center;margin-bottom:34px;}
+  .step-item{display:flex;align-items:center;gap:8px;color:var(--text-sub);}
+  .step-item .step-num{
+    font-family:"Yu Mincho","Hiragino Mincho ProN",serif;font-size:12px;
+    color:var(--text-sub);letter-spacing:0.05em;
+  }
+  .step-item .step-label{font-size:12.5px;letter-spacing:0.03em;}
+  .step-item.active{color:var(--ink);}
+  .step-item.active .step-num{color:var(--gold);}
+  .step-item.done{color:var(--ink);}
+  .step-item.done .step-num{color:var(--gold);}
+  .step-line{flex:1;height:1px;background:var(--hairline);margin:0 14px;min-width:20px;}
+  .step-line.done{background:var(--gold-soft);}
+
+  p.lead{color:var(--text-sub);margin-top:0;font-size:14.5px;}
+  .kicker{
+    display:block;font-size:11px;letter-spacing:0.2em;color:var(--gold);
+    text-transform:uppercase;margin-bottom:10px;font-weight:600;
+  }
+  h1{font-size:27px;margin:0 0 8px;color:var(--ink);letter-spacing:0.02em;}
+  h2{font-size:18px;margin:0 0 12px;color:var(--ink);}
+
+  .card{
+    background:var(--card);border:1px solid var(--hairline);border-radius:3px;
+    padding:32px;box-shadow:var(--shadow);margin-bottom:22px;
+  }
+  label{display:block;font-size:12.5px;font-weight:600;margin:18px 0 7px;color:var(--ink);letter-spacing:0.02em;}
+  input[type=text], textarea, select{
+    width:100%;padding:11px 13px;border:1px solid var(--hairline);border-radius:2px;
+    font-size:14px;font-family:inherit;background:#FFFEFC;color:var(--ink);
+    transition:border-color .15s;
+  }
+  input[type=text]:focus, textarea:focus, select:focus{
+    outline:none;border-color:var(--gold);
+  }
+  textarea{min-height:84px;resize:vertical;}
+  textarea.tall{min-height:180px;}
+  .hint{font-size:12px;color:var(--text-sub);margin-top:6px;line-height:1.6;}
+  .required::after{content:" *";color:var(--warn);}
+
+  button.primary{
+    background:var(--charcoal);color:#F4EAD4;border:1px solid var(--charcoal);
+    border-radius:2px;padding:13px 28px;font-size:13px;font-weight:600;cursor:pointer;
+    margin-top:22px;letter-spacing:0.12em;text-transform:uppercase;transition:.2s;
+  }
+  button.primary:hover{background:#F4EAD4;color:var(--charcoal);border-color:var(--gold);}
+  button.ghost{
+    background:transparent;color:var(--ink);border:1px solid var(--hairline);
+    border-radius:2px;padding:10px 18px;font-size:12.5px;font-weight:600;cursor:pointer;
+    letter-spacing:0.05em;transition:.2s;
+  }
+  button.ghost:hover{border-color:var(--gold);color:var(--gold);}
+  button.link, a.back-link, button.back-link{
+    background:none;border:none;color:var(--text-sub);font-size:13px;
+    cursor:pointer;padding:0;letter-spacing:0.02em;
+  }
+  .back-link{display:inline-flex;align-items:center;gap:6px;margin-bottom:20px;text-decoration:none;}
+  .back-link:hover{color:var(--gold);}
+
+  .center{text-align:center;}
+
+  .learned-box{
+    background:#FBF7EE;border:1px solid var(--hairline);border-left:3px solid var(--gold);
+    border-radius:2px;padding:18px 22px;margin-top:18px;font-size:13.5px;
+  }
+  .learned-box b{font-family:"Yu Mincho","Hiragino Mincho ProN",serif;font-size:14.5px;}
+  .learned-box ul{margin:8px 0 0;padding-left:18px;}
+  .learned-box li{margin-bottom:4px;}
+
+  .pill-group{display:flex;flex-wrap:wrap;gap:9px;margin-top:10px;}
+  .pill{
+    border:1px solid var(--hairline);background:#FFFEFC;color:var(--ink);
+    border-radius:20px;padding:9px 17px;font-size:12.5px;cursor:pointer;transition:.15s;
+    letter-spacing:0.01em;
+  }
+  .pill:hover:not(:disabled){border-color:var(--gold);}
+  .pill.active{background:var(--charcoal);border-color:var(--charcoal);color:var(--gold-soft);font-weight:600;}
+  .pill:disabled{opacity:0.35;cursor:not-allowed;}
+  .disabled-note{font-size:12px;color:var(--warn);margin-top:8px;}
+
+  .output-box{
+    background:#FFFEFC;border:1px solid var(--hairline);border-left:3px solid var(--gold);
+    border-radius:2px;padding:22px;margin-top:20px;white-space:pre-wrap;font-size:14.5px;
+    min-height:60px;line-height:1.9;
+  }
+  .output-actions{display:flex;gap:14px;margin-top:12px;align-items:center;}
+  .copied-msg{font-size:12px;color:var(--success);font-weight:600;letter-spacing:0.02em;}
+
+  details.code-import{
+    margin-top:22px;border-top:1px solid var(--hairline);padding-top:16px;
+  }
+  details.code-import summary{
+    font-size:12.5px;color:var(--text-sub);cursor:pointer;letter-spacing:0.02em;
+  }
+  details.code-import summary:hover{color:var(--gold);}
+  .code-panel{
+    background:#FBF7EE;border:1px solid var(--hairline);border-radius:2px;
+    padding:18px 20px;margin-top:16px;
+  }
+  .code-panel textarea{font-family:monospace;font-size:11px;min-height:70px;background:#fff;}
+
+  footer.note{
+    margin-top:40px;font-size:11.5px;color:var(--text-sub);border-top:1px solid var(--hairline);
+    padding-top:18px;letter-spacing:0.01em;
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">口コミ返信AI ── スタイル学習型</div>
+  <div class="chips" id="chips"></div>
+</header>
+<div class="wrap" id="app"></div>
+
+<script>
+// ------------------------------------------------------------
+// 状態（メモリ上の変数のみ。ブラウザの自動保存機能は使用しません）
+// ------------------------------------------------------------
+const state = {
+  screen: "onboarding", // onboarding | style | tool
+  profile: null,        // {name, concept, strengths:[]}
+  style: null,          // {sampleCount, usesEmoji, enthusiastic, openings:[], closings:[]}
+};
+
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+function clean(s){ return (s||"").trim(); }
+function escapeHtml(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+const app = document.getElementById("app");
+const chipsEl = document.getElementById("chips");
+
+function renderChips(){
+  chipsEl.innerHTML = "";
+  if(state.profile){
+    const c1 = document.createElement("div");
+    c1.className = "chip";
+    c1.innerHTML = `<span>${escapeHtml(state.profile.name)} ／ ${escapeHtml(state.profile.concept)}</span><button id="editProfileChip">編集</button>`;
+    chipsEl.appendChild(c1);
+  }
+  if(state.style){
+    const c2 = document.createElement("div");
+    c2.className = "chip";
+    const label = state.style.sampleCount > 0 ? `口調 学習済み（${state.style.sampleCount}件）` : "口調 標準設定";
+    c2.innerHTML = `<span>${label}</span><button id="editStyleChip">再学習</button>`;
+    chipsEl.appendChild(c2);
+  }
+  const e1 = document.getElementById("editProfileChip");
+  if(e1) e1.addEventListener("click", () => { state.screen="onboarding"; render(); });
+  const e2 = document.getElementById("editStyleChip");
+  if(e2) e2.addEventListener("click", () => { state.screen="style"; render(); });
+}
+
+// ------------------------------------------------------------
+// 設定コード（サロン情報・学習済みの口調を書き出し／読み込み）
+// 注記：この形式のHTMLではブラウザの自動保存（localStorage等）が
+// 正式にサポートされないため、コピー＆ペースト方式の「設定コード」で
+// 次回利用時の情報引き継ぎに対応しています。
+// ------------------------------------------------------------
+function encodeProfileCode(){
+  const payload = JSON.stringify({ profile: state.profile, style: state.style });
+  return btoa(unescape(encodeURIComponent(payload)));
+}
+function decodeProfileCode(code){
+  try{
+    const json = decodeURIComponent(escape(atob(clean(code))));
+    const data = JSON.parse(json);
+    if(!data.profile || !data.profile.name) return null;
+    return data;
+  }catch(e){ return null; }
+}
+
+// ------------------------------------------------------------
+// ステップインジケーター（クリックで前のステップに戻れます）
+// ------------------------------------------------------------
+function stepIndicator(currentScreen){
+  const order = ["onboarding","style","tool"];
+  const labels = ["サロン情報","口調の学習","返信文の生成"];
+  const currentIdx = order.indexOf(currentScreen);
+  const wrap = document.createElement("div");
+  wrap.className = "step-indicator";
+  order.forEach((scr, i) => {
+    const item = document.createElement("div");
+    item.className = "step-item" + (i===currentIdx ? " active" : "") + (i<currentIdx ? " done" : "");
+    item.innerHTML = `<span class="step-num">${String(i+1).padStart(2,"0")}</span><span class="step-label">${labels[i]}</span>`;
+    if(i < currentIdx){
+      item.style.cursor = "pointer";
+      item.addEventListener("click", () => { state.screen = scr; render(); });
+    }
+    wrap.appendChild(item);
+    if(i < order.length-1){
+      const line = document.createElement("div");
+      line.className = "step-line" + (i<currentIdx ? " done" : "");
+      wrap.appendChild(line);
+    }
+  });
+  return wrap;
+}
+
+function render(){
+  renderChips();
+  if(state.screen === "onboarding") renderOnboarding();
+  else if(state.screen === "style") renderStyleTraining();
+  else if(state.screen === "tool") renderTool();
+}
+
+// ------------------------------------------------------------
+// STEP1: サロンの事前情報
+// ------------------------------------------------------------
+function renderOnboarding(){
+  const p = state.profile || {};
+  app.innerHTML = "";
+  app.appendChild(stepIndicator("onboarding"));
+
+  const section = document.createElement("div");
+  section.innerHTML = `
+    <span class="kicker">Step 1 / 3 ── サロンの情報</span>
+    <h1>サロンについて教えてください</h1>
+    <p class="lead">ここで入力した内容が、返信文とプラスアルファの提案に反映されます。</p>
+    <div class="card">
+      <label class="required">サロン名</label>
+      <input type="text" id="f_name" placeholder="例）Hair Atelier LUNA" value="${p.name||""}">
+
+      <label class="required">コンセプト（一言で）</label>
+      <input type="text" id="f_concept" placeholder="例）縮毛矯正専門・地域No.1の艶髪サロン" value="${p.concept||""}">
+
+      <label>自社の強み（カンマ区切りで複数入力可）</label>
+      <input type="text" id="f_strengths" placeholder="例）髪質改善トリートメント,担当制,オーガニック薬剤" value="${(p.strengths||[]).join(",")}">
+      <div class="hint">プラスアルファの提案文の中で、ランダムに引用されます。</div>
+
+      <button class="primary" id="nextBtn">次へ：口調の学習</button>
+
+      <details class="code-import">
+        <summary>前回発行した「設定コード」をお持ちの場合はこちら</summary>
+        <div class="code-panel">
+          <textarea id="importCode" placeholder="設定コードを貼り付けてください"></textarea>
+          <button class="ghost" id="importBtn" type="button" style="margin-top:10px;">このコードを読み込む</button>
+          <div class="hint">サロン情報と学習済みの口調をまとめて復元します。</div>
+        </div>
+      </details>
+    </div>
+  `;
+  app.appendChild(section);
+
+  document.getElementById("nextBtn").addEventListener("click", () => {
+    const name = clean(document.getElementById("f_name").value);
+    const concept = clean(document.getElementById("f_concept").value);
+    if(!name || !concept){ alert("サロン名とコンセプトは必須です。"); return; }
+    const strengths = clean(document.getElementById("f_strengths").value)
+      .split(/[、,]/).map(s=>s.trim()).filter(Boolean);
+    state.profile = { name, concept, strengths };
+    state.screen = "style";
+    render();
+  });
+
+  document.getElementById("importBtn").addEventListener("click", () => {
+    const code = document.getElementById("importCode").value;
+    const data = decodeProfileCode(code);
+    if(!data){ alert("コードを正しく読み込めませんでした。コードをご確認のうえ、再度お試しください。"); return; }
+    state.profile = data.profile;
+    state.style = data.style || null;
+    state.screen = state.style ? "tool" : "style";
+    render();
+  });
+}
+
+// ------------------------------------------------------------
+// STEP2: 過去の口コミ返信文から口調を学習
+// ------------------------------------------------------------
+function parseSamples(raw){
+  let chunks = raw.split(/\n\s*-{3,}\s*\n/);
+  if(chunks.length === 1){
+    chunks = raw.split(/\n\s*\n/);
+  }
+  chunks = chunks.map(c => c.trim()).filter(Boolean);
+  return chunks;
+}
+
+function analyzeStyle(raw){
+  const samples = parseSamples(raw);
+  if(samples.length === 0){
+    return { sampleCount: 0, usesEmoji: false, enthusiastic: false, openings: [], closings: [] };
+  }
+  const emojiRegex = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]/u;
+  let emojiHits = 0, exclaim = 0, period = 0;
+  const openings = [], closings = [];
+  samples.forEach(sample => {
+    const lines = sample.split(/\n/).map(l=>l.trim()).filter(Boolean);
+    if(lines.length){
+      openings.push(lines[0]);
+      closings.push(lines[lines.length-1]);
+    }
+    if(emojiRegex.test(sample)) emojiHits++;
+    exclaim += (sample.match(/！|!/g)||[]).length;
+    period += (sample.match(/。/g)||[]).length;
+  });
+  const uniq = arr => Array.from(new Set(arr)).slice(0,5);
+  return {
+    sampleCount: samples.length,
+    usesEmoji: emojiHits >= Math.ceil(samples.length/2),
+    enthusiastic: exclaim > period * 0.25,
+    openings: uniq(openings),
+    closings: uniq(closings),
+  };
+}
+
+function renderStyleTraining(){
+  app.innerHTML = "";
+  app.appendChild(stepIndicator("style"));
+
+  const section = document.createElement("div");
+  section.innerHTML = `
+    <button class="back-link" id="backToProfile">← サロン情報に戻る</button>
+    <span class="kicker">Step 2 / 3 ── 口調の学習</span>
+    <h1>過去の口コミ返信文を読み込ませてください</h1>
+    <p class="lead">2〜5件ほど貼り付けると、よく使う言い回しや文末の雰囲気を真似して返信文を作れるようになります。1件ごとに空行（または「---」）で区切ってください。</p>
+    <div class="card">
+      <label>過去の返信文サンプル</label>
+      <textarea id="styleSamples" class="tall" placeholder="この度はご来店いただきありがとうございます。&#10;〜というお言葉、大変嬉しく思います！&#10;またのご来店を心よりお待ちしております✨&#10;&#10;---&#10;&#10;（2件目のサンプルをここに）"></textarea>
+      <div id="analyzeArea">
+        <button class="primary" id="analyzeBtn">この文章から口調を学習する</button>
+        <button class="link" id="skipBtn" style="margin-left:18px;">サンプルを使わず、標準の口調で進める</button>
+      </div>
+      <div id="learnedResult"></div>
+    </div>
+  `;
+  app.appendChild(section);
+
+  document.getElementById("backToProfile").addEventListener("click", () => { state.screen="onboarding"; render(); });
+  document.getElementById("skipBtn").addEventListener("click", () => {
+    state.style = { sampleCount: 0, usesEmoji: false, enthusiastic: false, openings: [], closings: [] };
+    state.screen = "tool";
+    render();
+  });
+  document.getElementById("analyzeBtn").addEventListener("click", () => {
+    const raw = document.getElementById("styleSamples").value;
+    if(!clean(raw)){ alert("サンプル文を貼り付けるか、「標準の口調で進める」を選んでください。"); return; }
+    const result = analyzeStyle(raw);
+    state.style = result;
+    const box = document.getElementById("learnedResult");
+    box.innerHTML = `
+      <div class="learned-box">
+        <b>学習結果（${result.sampleCount}件のサンプルから）</b>
+        <ul>
+          <li>絵文字の使用：${result.usesEmoji ? "よく使う傾向があります" : "あまり使わない傾向があります"}</li>
+          <li>文末の雰囲気：${result.enthusiastic ? "「！」を使う、明るく元気な口調です" : "「。」中心の落ち着いた口調です"}</li>
+          <li>よく使う書き出し：${result.openings.slice(0,3).map(o=>`「${escapeHtml(o)}」`).join("　") || "（十分なサンプルがありませんでした）"}</li>
+          <li>よく使う結び：${result.closings.slice(0,3).map(o=>`「${escapeHtml(o)}」`).join("　") || "（十分なサンプルがありませんでした）"}</li>
+        </ul>
+      </div>
+      <button class="primary" id="useStyleBtn">この口調で進める</button>
+    `;
+    document.getElementById("useStyleBtn").addEventListener("click", () => {
+      state.screen = "tool"; render();
+    });
+  });
+}
+
+// ------------------------------------------------------------
+// STEP3: 口コミ返信文の生成ツール
+// ------------------------------------------------------------
+const PROPOSAL_TYPES = [
+  { id: "upsell", label: "客単価アップ提案" },
+  { id: "addon", label: "オプション追加提案" },
+  { id: "multimenu", label: "次回は複数メニュー提案" },
+  { id: "frequency", label: "来店周期・メンテナンス提案" },
+  { id: "retail", label: "ホームケア商品のご提案" },
+  { id: "seasonal", label: "季節限定メニューのご提案" },
+  { id: "nominate", label: "指名予約のご提案" },
+  { id: "referral", label: "ご紹介キャンペーンのご案内" },
+  { id: "social", label: "SNSフォローのご案内" },
+  { id: "birthday", label: "誕生日・記念日特典のご案内" },
+  { id: "none", label: "提案なし（通常の返信のみ）" },
+];
+
+function renderTool(){
+  app.innerHTML = "";
+  app.appendChild(stepIndicator("tool"));
+
+  const section = document.createElement("div");
+  section.innerHTML = `
+    <button class="back-link" id="backToStyle">← 口調の学習に戻る</button>
+    <span class="kicker">Step 3 / 3 ── 返信文の生成</span>
+    <h1>口コミ返信文を作成する</h1>
+    <p class="lead">評価と口コミ本文を入力し、必要であればプラスアルファの提案タイプをタップしてください。</p>
+    <div class="card">
+      <label>評価</label>
+      <select id="revRating">
+        <option value="5">★★★★★（5：とても満足）</option>
+        <option value="4">★★★★☆（4：満足）</option>
+        <option value="3">★★★☆☆（3：普通）</option>
+        <option value="2">★★☆☆☆（2：不満）</option>
+        <option value="1">★☆☆☆☆（1：とても不満）</option>
+      </select>
+
+      <label class="required">口コミの本文</label>
+      <textarea id="revText" placeholder="お客様の口コミ本文をそのまま貼り付けてください"></textarea>
+
+      <label>プラスアルファの提案（スタイリスト側でタップして選択）</label>
+      <div class="pill-group" id="proposalPills"></div>
+      <div class="disabled-note" id="lowRatingNote" style="display:none;">
+        ※評価が低い口コミには、追加提案は付けません（まずは信頼回復を優先します）。
+      </div>
+
+      <button class="primary" id="genBtn">返信文を生成する</button>
+      <div id="resultArea"></div>
+
+      <details class="code-import">
+        <summary>この設定を次回も使う（設定コードを発行する）</summary>
+        <div class="code-panel" id="codePanel"></div>
+      </details>
+    </div>
+    <footer class="note">
+      ※ 学習した口調はあくまで過去の傾向からの推定です。生成文は配信前に必ず内容をご確認ください。
+    </footer>
+  `;
+  app.appendChild(section);
+
+  document.getElementById("backToStyle").addEventListener("click", () => { state.screen="style"; render(); });
+
+  // 設定コード発行パネル
+  const codePanel = document.getElementById("codePanel");
+  const code = encodeProfileCode();
+  codePanel.innerHTML = `
+    <textarea readonly>${code}</textarea>
+    <button class="ghost" id="copyCodeBtn" style="margin-top:10px;">コードをコピー</button>
+    <span class="copied-msg" id="codeCopiedMsg" style="display:none;margin-left:10px;">コピーしました</span>
+    <div class="hint">次回このツールを開いた際、最初の画面でこのコードを貼り付けると、サロン情報と学習した口調をそのまま復元できます。</div>
+  `;
+  document.getElementById("copyCodeBtn").addEventListener("click", async () => {
+    try{ await navigator.clipboard.writeText(code); }
+    catch(e){
+      const ta = document.createElement("textarea");
+      ta.value = code; document.body.appendChild(ta); ta.select();
+      document.execCommand("copy"); document.body.removeChild(ta);
+    }
+    const msg = document.getElementById("codeCopiedMsg");
+    msg.style.display = "inline"; setTimeout(()=>msg.style.display="none", 1800);
+  });
+
+  let selectedProposal = "none";
+  const pillsEl = document.getElementById("proposalPills");
+  const ratingEl = document.getElementById("revRating");
+
+  function renderPills(){
+    const isLowRating = parseInt(ratingEl.value,10) <= 2;
+    document.getElementById("lowRatingNote").style.display = isLowRating ? "block" : "none";
+    pillsEl.innerHTML = "";
+    PROPOSAL_TYPES.forEach(pt => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pill" + (selectedProposal === pt.id ? " active" : "");
+      btn.textContent = pt.label;
+      btn.disabled = isLowRating && pt.id !== "none";
+      btn.addEventListener("click", () => {
+        selectedProposal = pt.id;
+        renderPills();
+      });
+      pillsEl.appendChild(btn);
+    });
+  }
+  ratingEl.addEventListener("change", () => {
+    if(parseInt(ratingEl.value,10) <= 2) selectedProposal = "none";
+    renderPills();
+  });
+  renderPills();
+
+  document.getElementById("genBtn").addEventListener("click", () => {
+    const text = clean(document.getElementById("revText").value);
+    if(!text){ alert("口コミ本文を入力してください。"); return; }
+    const rating = parseInt(ratingEl.value, 10);
+    const result = generateReviewReply(state.profile, state.style, rating, text, selectedProposal);
+    outputPanel("resultArea", result);
+  });
+}
+
+function outputPanel(containerId, text){
+  const c = document.getElementById(containerId);
+  c.innerHTML = `
+    <div class="output-box">${escapeHtml(text)}</div>
+    <div class="output-actions">
+      <button class="ghost" id="copyBtn">コピーする</button>
+      <span class="copied-msg" id="copiedMsg" style="display:none;">コピーしました</span>
+    </div>
+  `;
+  document.getElementById("copyBtn").addEventListener("click", async () => {
+    try{ await navigator.clipboard.writeText(text); }
+    catch(e){
+      const ta = document.createElement("textarea");
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      document.execCommand("copy"); document.body.removeChild(ta);
+    }
+    const msg = document.getElementById("copiedMsg");
+    msg.style.display = "inline"; setTimeout(()=>msg.style.display="none", 1800);
+  });
+}
+
+// ------------------------------------------------------------
+// 生成ロジック（学習した口調 ＋ 評価に応じた本文 ＋ 選択された提案）
+// ------------------------------------------------------------
+function pickStrength(profile){
+  if(profile.strengths && profile.strengths.length) return pick(profile.strengths);
+  return profile.concept;
+}
+
+function currentSeason(){
+  const m = new Date().getMonth() + 1;
+  if([3,4,5].includes(m)) return { name: "春", menu: "春らしい軽やかなスタイル・カラー" };
+  if([6,7,8].includes(m)) return { name: "夏", menu: "紫外線・湿気対策のトリートメント" };
+  if([9,10,11].includes(m)) return { name: "秋", menu: "秋色カラーや艶感アップメニュー" };
+  return { name: "冬", menu: "乾燥対策の集中ケアメニュー" };
+}
+
+function generateReviewReply(profile, style, rating, reviewText, proposalType){
+  const quote = reviewText.length > 40 ? reviewText.slice(0,40)+"…" : reviewText;
+  const endPunct = style.enthusiastic ? "！" : "。";
+  const emo = style.usesEmoji ? pick(["✨","🌿","😊","💇",""]) : "";
+
+  // 書き出し：学習済みの言い回しがあれば優先的に使用
+  const learnedOpening = style.openings.length ? pick(style.openings) : null;
+  const learnedClosing = style.closings.length ? pick(style.closings) : null;
+
+  let opening, body, closing;
+
+  if(rating >= 4){
+    opening = learnedOpening || `この度は口コミへのご投稿、誠にありがとうございます${endPunct}`;
+    body = [
+      `「${quote}」というお言葉、スタッフ一同大変励みになりました${endPunct}`,
+      `${profile.concept}を大切に、これからもお客様に満足いただけるよう努めてまいります${endPunct}`,
+    ].join("\n");
+    closing = learnedClosing || `またのご来店を、${profile.name}スタッフ一同心よりお待ちしております${emo}`;
+  } else if(rating === 3){
+    opening = learnedOpening || `この度は貴重なご意見をお寄せいただき、誠にありがとうございます${endPunct}`;
+    body = [
+      `「${quote}」とのお声、真摯に受け止めております${endPunct}`,
+      `${profile.name}では${profile.concept}を目指し、サービスの改善に取り組んでまいります${endPunct}`,
+    ].join("\n");
+    closing = learnedClosing || `次回はより満足いただけるよう努めてまいりますので、またお立ち寄りいただけますと幸いです${emo}`;
+  } else {
+    // 低評価：口調学習の「元気さ」は使わず、常に落ち着いたトーンで謝罪を優先
+    opening = `この度はご満足いただけるサービスをご提供できず、誠に申し訳ございませんでした。`;
+    body = [
+      `「${quote}」というお言葉を重く受け止め、原因を確認し改善に取り組んでまいります。`,
+      `もしよろしければ、詳しい状況をお電話または店頭にてお伺いできればと存じます。`,
+    ].join("\n");
+    closing = `${profile.name}として、このようなことが再び起こらぬよう努めてまいります。この度は誠に申し訳ございませんでした。`;
+  }
+
+  const interval = pick(["1〜2ヶ月後", "2〜3ヶ月後", "3ヶ月後"]);
+  const season = currentSeason();
+
+  const proposalBlocks = {
+    upsell: `少し贅沢な提案になりますが、次回は${pickStrength(profile)}もあわせてお試しいただくと、より満足度の高い仕上がりを実感いただけるかと思います${endPunct}`,
+    addon: `次回ご来店の際は、${pickStrength(profile)}などのオプションを追加していただくと、効果をより長く保っていただけます${endPunct}`,
+    multimenu: `次回は複数のメニューを組み合わせてご来店いただくと、${pickStrength(profile)}の魅力をより実感いただけるかと思います。ぜひスタッフにご相談ください${endPunct}`,
+    frequency: `髪の状態を良い状態で保つために、${interval}を目安にご来店いただくのがおすすめです${endPunct}`,
+    retail: `ご自宅でのケアには、${pickStrength(profile)}に関連するホームケア商品を取り入れていただくと、サロンでの仕上がりをより長く楽しんでいただけます${endPunct}`,
+    seasonal: `${season.name}の時期には${season.menu}もご用意していますので、次回ぜひチェックしてみてください${endPunct}`,
+    nominate: `次回もぜひ担当スタイリストのご指名をいただけますと、${pickStrength(profile)}を活かした継続的なご提案がしやすくなります${endPunct}`,
+    referral: `${profile.name}では、ご紹介いただいたお客様にも特典をご用意しております。ぜひ周りの方にもおすすめいただけますと嬉しいです${endPunct}`,
+    social: `最新のスタイル事例やキャンペーン情報はSNSでも発信しておりますので、ぜひフォローしていただけますと嬉しいです${endPunct}`,
+    birthday: `お誕生日や記念日の月には特典をご用意しておりますので、該当の月にはぜひスタッフにお声がけください${endPunct}`,
+    none: null,
+  };
+  const proposalLine = (rating >= 3) ? proposalBlocks[proposalType] : null;
+
+  const lines = [opening, "", body];
+  if(proposalLine){ lines.push("", proposalLine); }
+  lines.push("", closing);
+  return lines.join("\n");
+}
+
+// ------------------------------------------------------------
+render();
+</script>
+</body>
+</html>
